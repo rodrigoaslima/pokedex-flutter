@@ -468,134 +468,210 @@ class _CatalogState extends State<Catalog> {
   Widget build(BuildContext context) {
     final shown = tab == 0 ? items : favoriteItems;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'POKÉDEX',
-          style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2),
-        ),
-        actions: [
-          IconButton(
-            onPressed: widget.onTheme,
-            icon: const Icon(Icons.dark_mode_outlined),
-          ),
-          IconButton(
-            onPressed: _openDiary,
-            icon: const Icon(Icons.auto_stories_outlined),
-          ),
-          IconButton(
-            onPressed: _tools,
-            icon: const Icon(Icons.explore_outlined),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: search,
-                    onSubmitted: (_) => _search(),
-                    decoration: InputDecoration(
-                      hintText: 'Nome ou número',
-                      prefixIcon: const Icon(Icons.search),
-                      filled: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(onPressed: _search, child: const Text('Buscar')),
-              ],
-            ),
-          ),
-          Expanded(
-            child: error != null && items.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(error!, textAlign: TextAlign.center),
-                        TextButton(
-                          onPressed: () => _load(reset: true),
-                          child: const Text('Tentar novamente'),
-                        ),
-                      ],
-                    ),
-                  )
-                : GridView.builder(
-                    controller: scroll,
-                    padding: const EdgeInsets.all(14),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: MediaQuery.sizeOf(context).width > 850
-                          ? 4
-                          : MediaQuery.sizeOf(context).width > 560
-                          ? 3
-                          : 2,
-                      childAspectRatio: .82,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                    ),
-                    itemCount: shown.length + (tab == 0 && loading ? 1 : 0),
-                    itemBuilder: (context, i) {
-                      if (i >= shown.length)
-                        return const Center(child: CircularProgressIndicator());
-                      final p = shown[i];
-                      return PokemonCard(
-                        pokemon: p,
-                        favorite: favorites.contains(p.id),
-                        onTap: () async {
-                          try {
-                            final full = await Api.detail('${p.id}');
-                            if (!mounted) return;
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => Details(
-                                  pokemon: full,
-                                  onChanged: _refreshFavorites,
-                                ),
-                              ),
-                            );
-                          } catch (e) {
-                            if (mounted)
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Detalhes indisponíveis: ${e.toString()}',
+      backgroundColor: const Color(0xffe8ebed),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final deviceHeight = constraints.maxHeight.clamp(0, 920).toDouble();
+            final deviceWidth = constraints.maxWidth
+                .clamp(0, deviceHeight * .58)
+                .clamp(0, 500)
+                .toDouble();
+            return Center(
+              child: SizedBox(
+                width: deviceWidth,
+                height: deviceHeight,
+                child: PokedexShell(
+                  onTheme: widget.onTheme,
+                  onDiary: _openDiary,
+                  onTools: _tools,
+                  showingFavorites: tab == 1,
+                  onFavorites: () => setState(() => tab = tab == 1 ? 0 : 1),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: search,
+                                onSubmitted: (_) => _search(),
+                                decoration: InputDecoration(
+                                  hintText: 'Nome ou número',
+                                  prefixIcon: const Icon(Icons.search),
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: const BorderSide(
+                                      color: Color(0xffc8cccf),
+                                    ),
                                   ),
                                 ),
-                              );
-                          }
-                        },
-                        onFavorite: () async {
-                          await Store.instance.toggle(p);
-                          await _refreshFavorites();
-                        },
-                      );
-                    },
+                              ),
+                            ),
+                            const SizedBox(width: 7),
+                            SizedBox(
+                              height: 48,
+                              child: FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xffd92731),
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: _search,
+                                child: const Text(
+                                  'BUSCAR',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(
+                          children: [
+                            _screenTab(
+                              'CATÁLOGO',
+                              tab == 0,
+                              () => setState(() => tab = 0),
+                            ),
+                            const SizedBox(width: 8),
+                            _screenTab(
+                              'FAVORITOS',
+                              tab == 1,
+                              () => setState(() => tab = 1),
+                            ),
+                            const Spacer(),
+                            Text(
+                              '${shown.length} REGISTROS',
+                              style: const TextStyle(
+                                fontSize: 9,
+                                letterSpacing: .7,
+                                color: Color(0xff53585b),
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: error != null && items.isEmpty
+                            ? Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(error!, textAlign: TextAlign.center),
+                                    TextButton(
+                                      onPressed: () => _load(reset: true),
+                                      child: const Text('Tentar novamente'),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : GridView.builder(
+                                controller: scroll,
+                                padding: const EdgeInsets.all(12),
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount:
+                                          MediaQuery.sizeOf(context).width >
+                                              1050
+                                          ? 3
+                                          : 2,
+                                      childAspectRatio: .82,
+                                      crossAxisSpacing: 10,
+                                      mainAxisSpacing: 10,
+                                    ),
+                                itemCount:
+                                    shown.length +
+                                    (tab == 0 && loading ? 1 : 0),
+                                itemBuilder: (context, i) {
+                                  if (i >= shown.length)
+                                    return const Center(
+                                      child: CircularProgressIndicator(),
+                                    );
+                                  final p = shown[i];
+                                  return PokemonCard(
+                                    pokemon: p,
+                                    favorite: favorites.contains(p.id),
+                                    onTap: () async {
+                                      try {
+                                        final full = await Api.detail(
+                                          '${p.id}',
+                                        );
+                                        if (!mounted) return;
+                                        await Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => Details(
+                                              pokemon: full,
+                                              onChanged: _refreshFavorites,
+                                            ),
+                                          ),
+                                        );
+                                      } catch (e) {
+                                        if (mounted)
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'Detalhes indisponíveis: ${e.toString()}',
+                                              ),
+                                            ),
+                                          );
+                                      }
+                                    },
+                                    onFavorite: () async {
+                                      await Store.instance.toggle(p);
+                                      await _refreshFavorites();
+                                    },
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
                   ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.catching_pokemon),
-            label: 'Pokédex',
-          ),
-          NavigationDestination(icon: Icon(Icons.favorite), label: 'Favoritos'),
-        ],
-        onDestinationSelected: (i) => setState(() => tab = i),
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
+
+  Widget _screenTab(String label, bool selected, VoidCallback onPressed) =>
+      TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: selected ? Colors.white : const Color(0xff34383b),
+          backgroundColor: selected
+              ? const Color(0xff3d4447)
+              : const Color(0xffd6d9da),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w900,
+            letterSpacing: .5,
+          ),
+        ),
+      );
 
   Future<void> _openDiary() async {
     if (kIsWeb) {
@@ -756,6 +832,395 @@ class _CatalogState extends State<Catalog> {
 
   void _notice(String s) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+}
+
+class PokedexShell extends StatelessWidget {
+  final Widget child;
+  final VoidCallback onTheme, onDiary, onTools, onFavorites;
+  final bool showingFavorites;
+
+  const PokedexShell({
+    super.key,
+    required this.child,
+    required this.onTheme,
+    required this.onDiary,
+    required this.onTools,
+    required this.onFavorites,
+    required this.showingFavorites,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.all(8),
+    padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
+    decoration: BoxDecoration(
+      color: const Color(0xffd9232e),
+      borderRadius: BorderRadius.circular(34),
+      border: Border.all(color: const Color(0xff17191a), width: 4),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x55000000),
+          blurRadius: 16,
+          offset: Offset(0, 8),
+        ),
+        BoxShadow(
+          color: Color(0x55ffffff),
+          blurRadius: 0,
+          offset: Offset(-3, -3),
+        ),
+      ],
+    ),
+    child: Column(
+      children: [
+        SizedBox(
+          height: 70,
+          child: Row(
+            children: [
+              Container(
+                width: 62,
+                height: 62,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xff17191a), width: 3),
+                ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xff0aaee0),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xff17191a),
+                      width: 2,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x77000000),
+                        blurRadius: 4,
+                        offset: Offset(2, 3),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              const _StatusLight(color: Color(0xffe9282e)),
+              const SizedBox(width: 8),
+              const _StatusLight(color: Color(0xffffd324)),
+              const SizedBox(width: 8),
+              const _StatusLight(color: Color(0xff16b84e)),
+              const Spacer(),
+              const Text(
+                'POKÉDEX',
+                style: TextStyle(
+                  color: Color(0xff17191a),
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 2,
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 20,
+          child: CustomPaint(
+            size: Size.infinite,
+            painter: _CircuitTracePainter(),
+          ),
+        ),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(8, 5, 8, 8),
+            decoration: BoxDecoration(
+              color: const Color(0xfff2f2f0),
+              borderRadius: BorderRadius.circular(21),
+              border: Border.all(color: const Color(0xff17191a), width: 3),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x55000000),
+                  blurRadius: 3,
+                  offset: Offset(2, 3),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 15,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Color(0xffe82932),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Color(0xffe82932),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: Material(
+                      color: const Color(0xffd9ddde),
+                      child: child,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 68,
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: const Color(0xff55595b),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xff17191a), width: 3),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x66000000),
+                      blurRadius: 2,
+                      offset: Offset(1, 2),
+                    ),
+                  ],
+                ),
+                child: IconButton(
+                  tooltip: 'Alternar tema',
+                  padding: EdgeInsets.zero,
+                  onPressed: onTheme,
+                  icon: const Icon(
+                    Icons.brightness_6,
+                    size: 19,
+                    color: Color(0xffe6e6e6),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              _ConsoleAction(
+                label: 'DIÁRIO',
+                icon: Icons.menu_book,
+                onPressed: onDiary,
+              ),
+              const SizedBox(width: 4),
+              _ConsoleAction(
+                label: 'EXTRAS',
+                icon: Icons.explore,
+                onPressed: onTools,
+              ),
+              const Spacer(),
+              Container(
+                width: 54,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: showingFavorites
+                      ? const Color(0xff27a9a0)
+                      : const Color(0xff39b74a),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xff17191a), width: 3),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x55000000),
+                      blurRadius: 2,
+                      offset: Offset(1, 2),
+                    ),
+                  ],
+                ),
+                child: IconButton(
+                  tooltip: showingFavorites
+                      ? 'Abrir catálogo'
+                      : 'Abrir favoritos',
+                  onPressed: onFavorites,
+                  icon: Icon(
+                    showingFavorites ? Icons.catching_pokemon : Icons.favorite,
+                    color: const Color(0xff173d21),
+                    size: 22,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const _DPad(),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _StatusLight extends StatelessWidget {
+  final Color color;
+  const _StatusLight({required this.color});
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 17,
+    height: 17,
+    decoration: BoxDecoration(
+      color: color,
+      shape: BoxShape.circle,
+      border: Border.all(color: const Color(0xff17191a), width: 2),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x55000000),
+          blurRadius: 2,
+          offset: Offset(1, 2),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ConsoleAction extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+  const _ConsoleAction({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 50,
+    height: 23,
+    child: OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 11),
+      label: Text(
+        label,
+        style: const TextStyle(fontSize: 7, fontWeight: FontWeight.w900),
+      ),
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        foregroundColor: const Color(0xff17191a),
+        backgroundColor: const Color(0xff15b8a6),
+        side: const BorderSide(color: Color(0xff17191a), width: 2),
+        shape: const StadiumBorder(),
+      ),
+    ),
+  );
+}
+
+class _DPad extends StatelessWidget {
+  const _DPad();
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 50,
+    height: 50,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Container(
+          width: 17,
+          height: 50,
+          decoration: BoxDecoration(
+            color: const Color(0xff55595b),
+            border: Border.all(color: const Color(0xff17191a), width: 2),
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        Container(
+          width: 50,
+          height: 17,
+          decoration: BoxDecoration(
+            color: const Color(0xff55595b),
+            border: Border.all(color: const Color(0xff17191a), width: 2),
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        Container(
+          width: 13,
+          height: 13,
+          decoration: BoxDecoration(
+            color: const Color(0xff55595b),
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xff17191a), width: 2),
+          ),
+        ),
+        const Positioned(
+          top: 0,
+          child: Icon(
+            Icons.keyboard_arrow_up,
+            size: 17,
+            color: Color(0xff17191a),
+          ),
+        ),
+        const Positioned(
+          bottom: 0,
+          child: Icon(
+            Icons.keyboard_arrow_down,
+            size: 17,
+            color: Color(0xff17191a),
+          ),
+        ),
+        const Positioned(
+          left: 0,
+          child: Icon(
+            Icons.keyboard_arrow_left,
+            size: 17,
+            color: Color(0xff17191a),
+          ),
+        ),
+        const Positioned(
+          right: 0,
+          child: Icon(
+            Icons.keyboard_arrow_right,
+            size: 17,
+            color: Color(0xff17191a),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _CircuitTracePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..color = const Color(0xff17191a)
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    final path = Path()
+      ..moveTo(0, size.height - 4)
+      ..lineTo(size.width * .38, size.height - 4)
+      ..lineTo(size.width * .56, 3)
+      ..lineTo(size.width, 3);
+    canvas.drawPath(path, line);
+    final redLine = Paint()
+      ..color = const Color(0xffaa1820)
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
+    final inner = Path()
+      ..moveTo(0, size.height - 8)
+      ..lineTo(size.width * .37, size.height - 8)
+      ..lineTo(size.width * .55, 0)
+      ..lineTo(size.width, 0);
+    canvas.drawPath(inner, redLine);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class PokemonCard extends StatelessWidget {
