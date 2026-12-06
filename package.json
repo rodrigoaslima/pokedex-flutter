@@ -1,0 +1,10 @@
+{
+  "name": "pokedex-flutter",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "web": "flutter run -d chrome",
+    "web:server": "flutter run -d web-server --web-hostname 127.0.0.1 --web-port 3000",
+    "web:build": "flutter build web"
+  }
+}
